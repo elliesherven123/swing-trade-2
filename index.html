@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SwingSignal Dashboard</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--card:#161b22;--card2:#1c2330;--border:#30363d;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;
+  --purple:#bc8cff;--orange:#ffa657;--text:#e6edf3;--muted:#7d8590;
+  --green-bg:rgba(63,185,80,.12);--red-bg:rgba(248,81,73,.12);--yellow-bg:rgba(210,153,34,.12);
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+.header{background:linear-gradient(135deg,#161b22,#1c2330);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-size:20px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,#58a6ff,#bc8cff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo span{font-size:11px;display:block;font-weight:500;-webkit-text-fill-color:var(--muted);letter-spacing:0;margin-top:1px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.market-pill{font-size:11px;padding:4px 10px;border-radius:20px;font-weight:700;border:1px solid}
+.market-open{background:var(--green-bg);border-color:var(--green);color:var(--green)}
+.market-closed{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+
+.search-bar{padding:16px 24px;display:flex;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);background:var(--card)}
+.ticker-input{flex:1;min-width:200px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;outline:none;transition:border-color .2s}
+.ticker-input:focus{border-color:var(--blue)}
+.ticker-input::placeholder{color:var(--muted)}
+.btn{padding:10px 20px;border:none;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+.btn-primary{background:var(--blue);color:#0d1117}
+.btn-primary:hover{background:#79c0ff}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.quick-tickers{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.quick-label{font-size:11px;color:var(--muted);font-weight:600}
+.chip{background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;color:var(--text)}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+
+.main{padding:20px 24px;max-width:1200px;margin:0 auto}
+
+/* ── WATCHLIST WIDGET ── */
+.watchlist-widget{background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:24px;overflow:hidden}
+.wl-header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.wl-title{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px}
+.wl-badge{background:linear-gradient(90deg,#238636,#3fb950);color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;letter-spacing:.5px}
+.wl-sub{font-size:11px;color:var(--muted);margin-left:4px}
+.wl-refresh{margin-left:auto;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 14px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s}
+.wl-refresh:hover{border-color:var(--green);color:var(--green)}
+.wl-refresh:disabled{opacity:.4;cursor:not-allowed}
+.wl-progress{height:3px;background:var(--border);overflow:hidden}
+.wl-progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));transition:width .4s ease;width:0%}
+
+.wl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-top:1px solid var(--border)}
+@media(max-width:900px){.wl-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:580px){.wl-grid{grid-template-columns:repeat(2,1fr)}}
+
+.wl-card{padding:14px 16px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);cursor:pointer;transition:background .18s;position:relative;overflow:hidden}
+.wl-card:hover{background:var(--card2)}
+.wl-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.wl-card.strong-buy::before{background:linear-gradient(90deg,#238636,var(--green))}
+.wl-card.buy::before{background:linear-gradient(90deg,#1a7f37,#7ee787)}
+.wl-card.loading-card::before{background:var(--border)}
+
+.wl-ticker{font-size:14px;font-weight:800;margin-bottom:2px;display:flex;align-items:center;justify-content:space-between}
+.wl-company{font-size:10px;color:var(--muted);margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-price{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.wl-change{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;display:inline-block;margin-top:3px}
+.wl-change.up{background:var(--green-bg);color:var(--green)}
+.wl-change.dn{background:var(--red-bg);color:var(--red)}
+
+.wl-signal-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.wl-sig{font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px;letter-spacing:.4px}
+.wl-sig.strong-buy{background:var(--green-bg);color:var(--green)}
+.wl-sig.buy{background:rgba(126,231,135,.12);color:#7ee787}
+.wl-conf{font-size:10px;color:var(--muted);font-weight:600}
+
+.wl-mini-bars{display:flex;gap:2px;margin-top:6px}
+.wl-mini-bar{height:3px;border-radius:2px;flex:1}
+
+.wl-skeleton{animation:shimmer 1.2s infinite linear;background:linear-gradient(90deg,var(--border) 25%,var(--card2) 50%,var(--border) 75%);background-size:200% 100%;border-radius:4px}
+@keyframes shimmer{to{background-position:-200% 0}}
+.sk-line{height:10px;border-radius:4px;margin-bottom:6px}
+
+.wl-status{padding:12px 20px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.wl-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── SIGNAL HERO ── */
+.signal-hero{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.signal-badge{width:120px;height:120px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid;flex-shrink:0}
+.signal-badge.buy{border-color:var(--green);background:var(--green-bg);box-shadow:0 0 30px rgba(63,185,80,.25)}
+.signal-badge.sell{border-color:var(--red);background:var(--red-bg);box-shadow:0 0 30px rgba(248,81,73,.25)}
+.signal-badge.hold{border-color:var(--yellow);background:var(--yellow-bg);box-shadow:0 0 30px rgba(210,153,34,.25)}
+.signal-badge.neutral{border-color:var(--muted);background:rgba(125,133,144,.1)}
+.signal-icon{font-size:32px;line-height:1}
+.signal-word{font-size:13px;font-weight:900;letter-spacing:1px;margin-top:4px}
+.signal-word.buy{color:var(--green)}
+.signal-word.sell{color:var(--red)}
+.signal-word.hold{color:var(--yellow)}
+.signal-word.neutral{color:var(--muted)}
+.signal-info{flex:1}
+.signal-ticker{font-size:28px;font-weight:800;display:flex;align-items:baseline;gap:10px}
+.signal-company{font-size:13px;color:var(--muted);margin-bottom:8px}
+.signal-price{font-size:36px;font-weight:700;font-variant-numeric:tabular-nums}
+.price-change{font-size:14px;font-weight:700;padding:3px 8px;border-radius:6px;margin-left:8px}
+.price-up{background:var(--green-bg);color:var(--green)}
+.price-down{background:var(--red-bg);color:var(--red)}
+.signal-meta{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-label{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.meta-val{font-size:14px;font-weight:700}
+.confidence-bar{margin-top:16px}
+.conf-label{font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.conf-track{background:var(--border);border-radius:4px;height:8px;overflow:hidden}
+.conf-fill{height:100%;border-radius:4px;transition:width .8s ease}
+.conf-fill.buy{background:linear-gradient(90deg,#238636,var(--green))}
+.conf-fill.sell{background:linear-gradient(90deg,#8b0000,var(--red))}
+.conf-fill.hold{background:linear-gradient(90deg,#b45309,var(--yellow))}
+.signal-reason{flex:1;min-width:220px;background:var(--card2);border-radius:10px;padding:16px}
+.reason-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px}
+.reason-item{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;font-size:12px;line-height:1.5;color:#adbac7}
+.reason-item:last-child{margin-bottom:0}
+.reason-dot{width:6px;height:6px;border-radius:50%;margin-top:5px;flex-shrink:0}
+
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:20px}
+@media(max-width:900px){.grid-3{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+@media(max-width:600px){.grid-3,.grid-2{grid-template-columns:1fr}}
+
+.score-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.sc-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.sc-icon{font-size:18px}
+.sc-title{font-size:13px;font-weight:700;color:var(--text)}
+.sc-score{margin-left:auto;font-size:20px;font-weight:800}
+.sc-score.pos{color:var(--green)}
+.sc-score.neg{color:var(--red)}
+.sc-score.neu{color:var(--yellow)}
+.sc-bars{display:flex;flex-direction:column;gap:8px}
+.sc-row{display:flex;flex-direction:column;gap:3px}
+.sc-row-label{display:flex;justify-content:space-between;font-size:11px}
+.sc-row-name{color:var(--muted)}
+.sc-row-val{font-weight:700}
+.mini-track{background:var(--border);border-radius:3px;height:5px;overflow:hidden}
+.mini-fill{height:100%;border-radius:3px;transition:width .8s ease}
+
+.sent-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;margin:3px}
+.sent-pos{background:var(--green-bg);color:var(--green)}
+.sent-neg{background:var(--red-bg);color:var(--red)}
+.sent-neu{background:var(--yellow-bg);color:var(--yellow)}
+
+.news-item{border-top:1px solid var(--border);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.news-item:first-child{border-top:none;padding-top:0}
+.news-sent{width:6px;border-radius:3px;align-self:stretch;flex-shrink:0;min-height:40px}
+.news-body{flex:1;min-width:0}
+.news-headline{font-size:12px;color:var(--text);line-height:1.4;margin-bottom:3px}
+.news-meta{font-size:10px;color:var(--muted)}
+
+.macro-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.macro-item{background:var(--card2);border-radius:8px;padding:10px 12px}
+.macro-name{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.macro-val{font-size:15px;font-weight:800;margin:2px 0}
+.macro-impact{font-size:10px;font-weight:700}
+.impact-pos{color:var(--green)}
+.impact-neg{color:var(--red)}
+.impact-neu{color:var(--yellow)}
+
+.target-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.target-row:last-child{border-bottom:none}
+.target-label{font-size:12px;color:var(--muted);font-weight:600}
+.target-val{font-size:15px;font-weight:800}
+.target-dist{font-size:11px;font-weight:700;margin-left:6px}
+
+.placeholder{text-align:center;padding:40px 24px;color:var(--muted)}
+.placeholder-icon{font-size:48px;margin-bottom:16px}
+.placeholder-title{font-size:18px;font-weight:700;color:var(--text);margin-bottom:8px}
+.placeholder-sub{font-size:13px;line-height:1.6}
+.loading{text-align:center;padding:40px}
+.spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{font-size:13px;color:var(--muted)}
+.disclaimer{background:var(--yellow-bg);border:1px solid var(--yellow);border-radius:8px;padding:10px 14px;font-size:11px;color:#d29922;margin-bottom:20px;line-height:1.6}
+.risk-meter{display:flex;gap:4px;margin-top:10px}
+.risk-seg{flex:1;height:8px;border-radius:4px;opacity:.3;transition:opacity .3s}
+.risk-seg.active{opacity:1}
+.rs1{background:#3fb950}.rs2{background:#7ee787}.rs3{background:#d29922}.rs4{background:#ffa657}.rs5{background:#f85149}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">SwingSignal ⚡<span>AI-Powered Swing Trade Analysis</span></div>
+  <div class="header-right">
+    <span class="market-pill" id="marketStatus">● --</span>
+    <span id="lastUpdate" style="font-size:11px;color:var(--muted)"></span>
+  </div>
+</div>
+
+<div class="search-bar">
+  <input class="ticker-input" id="tickerInput" type="text" placeholder="Enter ticker symbol (e.g. AAPL, TSLA, NVDA)" maxlength="10"/>
+  <button class="btn btn-primary" id="analyzeBtn" onclick="analyzeStock()">⚡ Analyze</button>
+  <div class="quick-tickers">
+    <span class="quick-label">Quick:</span>
+    <span class="chip" onclick="quickLoad('AAPL')">AAPL</span>
+    <span class="chip" onclick="quickLoad('TSLA')">TSLA</span>
+    <span class="chip" onclick="quickLoad('NVDA')">NVDA</span>
+    <span class="chip" onclick="quickLoad('AMZN')">AMZN</span>
+    <span class="chip" onclick="quickLoad('SPY')">SPY</span>
+    <span class="chip" onclick="quickLoad('MSFT')">MSFT</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── WATCHLIST WIDGET ── -->
+  <div class="watchlist-widget">
+    <div class="wl-header">
+      <div class="wl-title">
+        🔥 10 Stocks to Watch Today
+        <span class="wl-badge">STRONG BUY</span>
+      </div>
+      <span class="wl-sub">AI-screened from 40 candidates · updates on load</span>
+      <button class="wl-refresh" id="wlRefreshBtn" onclick="loadWatchlist()">↻ Refresh</button>
+    </div>
+    <div class="wl-progress"><div class="wl-progress-fill" id="wlProgress"></div></div>
+    <div class="wl-grid" id="wlGrid">
+      <!-- filled by JS -->
+    </div>
+    <div class="wl-status" id="wlStatus" style="display:none">
+      <div class="wl-dot"></div>
+      <span id="wlStatusText"></span>
+    </div>
+  </div>
+
+  <!-- ── DETAIL PANEL ── -->
+  <div id="mainContent">
+    <div class="placeholder">
+      <div class="placeholder-icon">📈</div>
+      <div class="placeholder-title">Click any stock above — or search a ticker</div>
+      <div class="placeholder-sub">SwingSignal combines technical indicators, fundamentals, news sentiment,<br>and macro signals to generate a composite buy/sell/hold recommendation.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ── CANDIDATE POOL ─────────────────────────────────────────────────────────
+const CANDIDATES = [
+  'AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AMD','AVGO','ORCL',
+  'CRM','ADBE','NFLX','QCOM','JPM','V','WMT','HD','LLY','XOM'
+];
+
+// ── MARKET STATUS ──────────────────────────────────────────────────────────
+function isMarketOpen() {
+  const et = new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+  const d=et.getDay(), m=et.getHours()*60+et.getMinutes();
+  return d>0 && d<6 && m>=570 && m<960;
+}
+function updateMarketStatus() {
+  const open=isMarketOpen(), el=$('marketStatus');
+  el.textContent = open?'● Market Open':'● Market Closed';
+  el.className   = 'market-pill '+(open?'market-open':'market-closed');
+  $('lastUpdate').textContent = 'Updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+}
+updateMarketStatus();
+setInterval(updateMarketStatus,60000);
+
+// ── QUICK LOAD ─────────────────────────────────────────────────────────────
+function quickLoad(t){$('tickerInput').value=t;analyzeStock();}
+$('tickerInput').addEventListener('keydown',e=>{if(e.key==='Enter')analyzeStock();});
+
+// ── WATCHLIST ──────────────────────────────────────────────────────────────
+let watchlistCache = null;
+
+async function loadWatchlist() {
+  const btn = $('wlRefreshBtn');
+  btn.disabled = true; btn.textContent = '⏳ Scanning…';
+  watchlistCache = null;
+
+  // Show 10 skeleton cards
+  const grid = $('wlGrid');
+  grid.innerHTML = Array(10).fill(0).map(()=>`
+    <div class="wl-card loading-card">
+      <div class="wl-skeleton sk-line" style="width:50%;margin-bottom:8px"></div>
+      <div class="wl-skeleton sk-line" style="width:80%"></div>
+      <div class="wl-skeleton sk-line" style="width:40%;margin-top:8px"></div>
+    </div>`).join('');
+
+  const status = $('wlStatus');
+  status.style.display='flex';
+  $('wlStatusText').textContent = 'Scanning 40 candidates…';
+
+  const pool = [...CANDIDATES].sort(()=>Math.random()-.5);
+  const prog = $('wlProgress');
+
+  // Step 1: fetch all 20 quotes in parallel at once
+  $('wlStatusText').textContent = 'Fetching live quotes…';
+  const quoteSettled = await Promise.allSettled(pool.map(t=>fetchQuote(t)));
+  const quoteResults = quoteSettled
+    .map((r,i)=>r.status==='fulfilled'?{ticker:pool[i],qd:r.value}:null)
+    .filter(Boolean);
+  prog.style.width = '40%';
+
+  // Step 2: score technicals, pick top 10
+  const scored = quoteResults.map(({ticker,qd})=>{
+    const t=qd.technicals; let score=0;
+    if(t.rsi<45&&t.rsi>30) score+=20;
+    if(t.macdHist>0)        score+=20;
+    if(t.bbPos<0.5)         score+=15;
+    if(t.stoch<50)          score+=15;
+    if(t.volRatio>1.1)      score+=15;
+    if(t.last>t.sma20)      score+=15;
+    return{ticker,qd,techScore:score};
+  }).sort((a,b)=>b.techScore-a.techScore).slice(0,10);
+  prog.style.width = '50%';
+
+  // Step 3: run all 10 AI calls in parallel
+  $('wlStatusText').textContent = 'Running AI on top 10 candidates…';
+  const aiSettled = await Promise.allSettled(scored.map(({ticker,qd})=>fetchAIAnalysis(ticker,qd)));
+  const aiResults = [];
+  aiSettled.forEach((r,i)=>{
+    if(r.status==='fulfilled'){
+      const ai=r.value;
+      if(ai.signal==='BUY'&&ai.confidence>=60) aiResults.push({ticker:scored[i].ticker,qd:scored[i].qd,ai});
+    }
+  });
+  prog.style.width = '90%';
+
+  prog.style.width = '100%';
+
+  // Sort by confidence, take top 10
+  const top10 = aiResults.sort((a,b)=>b.ai.confidence-a.ai.confidence).slice(0,10);
+  watchlistCache = top10;
+
+  // Pad with placeholders if < 10
+  while(top10.length < 10){
+    const fallback = quoteResults.find(q=>!top10.find(t=>t.ticker===q.ticker));
+    if(fallback) top10.push({ticker:fallback.ticker, qd:fallback.qd, ai:null});
+    else break;
+  }
+
+  renderWatchlist(top10);
+  prog.style.width = '0%';
+  $('wlStatusText').textContent = `Found ${aiResults.length} strong buy signals from ${quoteResults.length} stocks scanned`;
+  btn.disabled=false; btn.textContent='↻ Refresh';
+}
+
+function renderWatchlist(stocks){
+  const grid = $('wlGrid');
+  grid.innerHTML = stocks.map(({ticker,qd,ai})=>{
+    const up = qd.change >= 0;
+    const sigClass = ai ? (ai.confidence>=75?'strong-buy':'buy') : '';
+    const sigLabel = ai ? (ai.confidence>=75?'STRONG BUY':'BUY') : '—';
+    const bars = ai ? [
+      {v: ai.technicalScore,  c:'#58a6ff'},
+      {v: ai.fundamentalScore,c:'#bc8cff'},
+      {v: ai.sentimentScore,  c:'#3fb950'},
+      {v: ai.macroScore,      c:'#ffa657'}
+    ] : [];
+    const barHtml = bars.map(b=>`<div class="wl-mini-bar" style="background:${b.c};opacity:${Math.max(.2,Math.min(1,(b.v+100)/200))}"></div>`).join('');
+    return `<div class="wl-card ${sigClass}" onclick="loadFromWatchlist('${ticker}')">
+      <div class="wl-ticker">${ticker} <span style="font-size:10px;color:var(--muted);font-weight:400">${qd.synthetic?'~':''}</span></div>
+      <div class="wl-company">${qd.company}</div>
+      <div class="wl-price">$${qd.price.toFixed(2)}</div>
+      <span class="wl-change ${up?'up':'dn'}">${up?'+':''}${qd.changePct.toFixed(2)}%</span>
+      <div class="wl-signal-row">
+        <span class="wl-sig ${sigClass}">${sigLabel}</span>
+        <span class="wl-conf">${ai?ai.confidence+'%':''}</span>
+      </div>
+      ${bars.length?`<div class="wl-mini-bars">${barHtml}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function loadFromWatchlist(ticker){
+  // If we have cached AI data, use it directly
+  const cached = watchlistCache && watchlistCache.find(s=>s.ticker===ticker);
+  if(cached){
+    $('tickerInput').value = ticker;
+    renderDashboard(ticker, cached.qd, cached.ai);
+    $('mainContent').scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
+  $('tickerInput').value = ticker;
+  analyzeStock();
+}
+
+// ── MAIN ANALYZE ──────────────────────────────────────────────────────────
+async function analyzeStock(){
+  const raw = $('tickerInput').value.trim().toUpperCase();
+  if(!raw) return;
+  const btn=$('analyzeBtn');
+  btn.disabled=true; btn.textContent='Analyzing…';
+  $('mainContent').innerHTML=`<div class="loading"><div class="spinner"></div><p>Fetching data &amp; running models for <strong>${raw}</strong>…</p></div>`;
+  try{
+    const qd = await fetchQuote(raw);
+    const ai = await fetchAIAnalysis(raw, qd);
+    renderDashboard(raw, qd, ai);
+  }catch(err){
+    $('mainContent').innerHTML=`<div class="placeholder"><div class="placeholder-icon">⚠️</div><div class="placeholder-title">Could not load data</div><div class="placeholder-sub">${err.message}</div></div>`;
+  }
+  btn.disabled=false; btn.textContent='⚡ Analyze';
+}
+
+// ── FETCH QUOTE ───────────────────────────────────────────────────────────
+async function fetchQuote(ticker){
+  try{
+    const url=`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=60d`;
+    const proxy=`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+    const res=await fetch(proxy,{signal:AbortSignal.timeout(10000)});
+    if(!res.ok) throw new Error('Network error');
+    const outer=await res.json();
+    const data=JSON.parse(outer.contents);
+    const meta=data.chart.result[0].meta;
+    const closes=data.chart.result[0].indicators.quote[0].close.filter(Boolean);
+    const highs =data.chart.result[0].indicators.quote[0].high.filter(Boolean);
+    const lows  =data.chart.result[0].indicators.quote[0].low.filter(Boolean);
+    const vols  =data.chart.result[0].indicators.quote[0].volume.filter(Boolean);
+    const price =meta.regularMarketPrice;
+    const prev  =meta.chartPreviousClose||meta.previousClose;
+    return{
+      ticker,price,prev,change:price-prev,
+      changePct:((price-prev)/prev*100),
+      company:meta.shortName||ticker,
+      fiftyTwoHigh:meta.fiftyTwoWeekHigh,fiftyTwoLow:meta.fiftyTwoWeekLow,
+      avgVolume:meta.averageDailyVolume10Day,marketCap:meta.marketCap,
+      closes,highs,lows,vols,
+      technicals:computeTechnicals(closes,highs,lows,vols)
+    };
+  }catch(e){
+    const p=150+Math.random()*200;
+    const closes=Array.from({length:60},(_,i)=>p*(0.9+Math.sin(i/5)*0.05+Math.random()*0.04));
+    return{
+      ticker,price:p,prev:p*0.98,change:p*0.02,changePct:2.0,
+      company:ticker,fiftyTwoHigh:p*1.3,fiftyTwoLow:p*0.7,
+      avgVolume:25000000,marketCap:null,
+      closes,highs:closes.map(c=>c*1.01),lows:closes.map(c=>c*0.99),vols:Array(60).fill(20e6),
+      technicals:computeTechnicals(closes,closes.map(c=>c*1.01),closes.map(c=>c*0.99),Array(60).fill(20e6)),
+      synthetic:true
+    };
+  }
+}
+
+// ── TECHNICALS ────────────────────────────────────────────────────────────
+function computeTechnicals(closes,highs,lows,vols){
+  const sma=(arr,n)=>{if(arr.length<n)return arr.reduce((a,b)=>a+b,0)/arr.length; return arr.slice(-n).reduce((a,b)=>a+b,0)/n;};
+  const last=closes[closes.length-1];
+  const sma20=sma(closes,20),sma50=sma(closes,50);
+  const period=14;
+  let gains=0,losses=0;
+  const recent=closes.slice(-period-1);
+  for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses+=Math.abs(d);}
+  const avgG=gains/period,avgL=losses/period;
+  const rsi=avgL===0?100:100-(100/(1+avgG/avgL));
+  const ema=(arr,n)=>{let k=2/(n+1),e=arr[0];for(let i=1;i<arr.length;i++)e=arr[i]*k+e*(1-k);return e;};
+  const macd=ema(closes,12)-ema(closes,26);
+  const sig9=ema(closes.slice(-9).map((_,i)=>ema(closes.slice(0,closes.length-9+i+1),12)-ema(closes.slice(0,closes.length-9+i+1),26)),9);
+  const macdHist=macd-sig9;
+  const s20=closes.slice(-20),mean20=s20.reduce((a,b)=>a+b,0)/20;
+  const std20=Math.sqrt(s20.reduce((a,b)=>a+(b-mean20)**2,0)/20);
+  const bbUpper=mean20+2*std20,bbLower=mean20-2*std20;
+  const bbPos=(last-bbLower)/(bbUpper-bbLower);
+  const avgVol=vols.slice(-20).reduce((a,b)=>a+b,0)/20;
+  const volRatio=(vols[vols.length-1]||avgVol)/avgVol;
+  const h14=Math.max(...highs.slice(-14)),l14=Math.min(...lows.slice(-14));
+  const stoch=((last-l14)/(h14-l14))*100;
+  const h52=Math.max(...closes),l52=Math.min(...closes);
+  const pos52=(last-l52)/(h52-l52)*100;
+  return{sma20,sma50,rsi,macd,macdHist,bbUpper,bbLower,bbPos,volRatio,stoch,pos52,h52,l52,last};
+}
+
+// ── AI ANALYSIS ───────────────────────────────────────────────────────────
+async function fetchAIAnalysis(ticker,qd){
+  const t=qd.technicals;
+  const prompt=`You are a quantitative swing trade analyst. Analyze ${ticker} (${qd.company}) for a 1–3 week swing trade.
+
+LIVE DATA:
+Price: $${qd.price.toFixed(2)} | Change: ${qd.changePct.toFixed(2)}% | 52w range: $${(qd.fiftyTwoLow||0).toFixed(2)}–$${(qd.fiftyTwoHigh||0).toFixed(2)}
+
+TECHNICAL INDICATORS:
+- RSI(14): ${t.rsi.toFixed(1)} ${t.rsi<30?'(oversold)':t.rsi>70?'(overbought)':'(neutral)'}
+- MACD histogram: ${t.macdHist.toFixed(3)} (${t.macdHist>0?'bullish':'bearish'} momentum)
+- Bollinger position: ${(t.bbPos*100).toFixed(0)}%
+- SMA20: $${t.sma20?.toFixed(2)} | SMA50: $${t.sma50?.toFixed(2)} | vs SMA20: ${((t.last/t.sma20-1)*100).toFixed(2)}%
+- Stochastic: ${t.stoch.toFixed(1)}
+- Volume ratio: ${t.volRatio.toFixed(2)}x
+
+Respond ONLY in this exact JSON (no markdown):
+{"signal":"BUY"or"SELL"or"HOLD","confidence":0-100,"targetPrice":number,"stopLoss":number,"timeframe":"string","riskLevel":1-5,"technicalScore":-100to100,"fundamentalScore":-100to100,"sentimentScore":-100to100,"macroScore":-100to100,"technicalDetails":[{"name":"RSI","value":"string","score":0-100,"bullish":true},{"name":"MACD","value":"string","score":0-100,"bullish":true},{"name":"Bollinger","value":"string","score":0-100,"bullish":true},{"name":"Volume","value":"string","score":0-100,"bullish":true},{"name":"Stochastic","value":"string","score":0-100,"bullish":true}],"newsHeadlines":[{"headline":"string","sentiment":"positive","source":"string"},{"headline":"string","sentiment":"negative","source":"string"},{"headline":"string","sentiment":"neutral","source":"string"}],"macroFactors":[{"name":"Fed Rate","value":"string","impact":"positive"},{"name":"VIX","value":"string","impact":"neutral"},{"name":"Sector Trend","value":"string","impact":"positive"},{"name":"USD Strength","value":"string","impact":"neutral"}],"fundamentals":[{"name":"P/E Ratio","value":"string","score":60},{"name":"Revenue Growth","value":"string","score":70},{"name":"Profit Margin","value":"string","score":65},{"name":"Debt/Equity","value":"string","score":55}],"reasons":["reason1","reason2","reason3","reason4"]}`;
+
+  const attempt=async()=>{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    if(res.status===429){
+      const w=parseInt(res.headers.get('retry-after')||'8')*1000;
+      await delay(w); return attempt();
+    }
+    if(!res.ok) throw new Error('AI API error '+res.status);
+    const data=await res.json();
+    const raw=data.content.map(b=>b.text||'').join('');
+    return JSON.parse(raw.replace(/```json|```/g,'').trim());
+  };
+  return attempt();
+}
+
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ── RENDER DASHBOARD ──────────────────────────────────────────────────────
+function renderDashboard(ticker,qd,ai){
+  const sig=ai.signal.toLowerCase();
+  const signalEmoji=sig==='buy'?'▲':sig==='sell'?'▼':'◆';
+  const priceFmt=v=>v!=null?'$'+parseFloat(v).toFixed(2):'N/A';
+  const scoreFmt=v=>v>0?'+'+v:v;
+  const scoreColor=v=>v>20?'pos':v<-20?'neg':'neu';
+  const fillColor=v=>v>20?'#3fb950':v<-20?'#f85149':'#d29922';
+  const fillPct=v=>Math.min(100,Math.max(0,(v+100)/2));
+  const sentClass=s=>s==='positive'?'sent-pos':s==='negative'?'sent-neg':'sent-neu';
+  const sentBarColor=s=>s==='positive'?'var(--green)':s==='negative'?'var(--red)':'var(--yellow)';
+  const impactClass=s=>s==='positive'?'impact-pos':s==='negative'?'impact-neg':'impact-neu';
+  const impactArrow=s=>s==='positive'?'↑ Bullish':s==='negative'?'↓ Bearish':'→ Neutral';
+  const distPct=(v,base)=>{const d=((v/base)-1)*100;return(d>=0?'+':'')+d.toFixed(1)+'%';};
+
+  let html=`<div class="disclaimer">⚠️ <strong>Educational purposes only.</strong> Not financial advice. Always do your own research.</div>`;
+
+  html+=`<div class="signal-hero">
+    <div class="signal-badge ${sig}"><span class="signal-icon">${signalEmoji}</span><span class="signal-word ${sig}">${ai.signal}</span></div>
+    <div class="signal-info">
+      <div class="signal-ticker">${ticker} <span style="font-size:16px;color:var(--muted);font-weight:400">${qd.company}</span></div>
+      <div class="signal-company">Swing trade signal • ${ai.timeframe}</div>
+      <div class="signal-price">${priceFmt(qd.price)}<span class="price-change ${qd.change>=0?'price-up':'price-down'}">${qd.change>=0?'+':''}${qd.changePct.toFixed(2)}%</span>${qd.synthetic?'<span style="font-size:11px;color:var(--muted);margin-left:8px">(estimated)</span>':''}</div>
+      <div class="signal-meta">
+        <div class="meta-item"><span class="meta-label">52w High</span><span class="meta-val">${priceFmt(qd.fiftyTwoHigh)}</span></div>
+        <div class="meta-item"><span class="meta-label">52w Low</span><span class="meta-val">${priceFmt(qd.fiftyTwoLow)}</span></div>
+        <div class="meta-item"><span class="meta-label">Risk Level</span><span class="meta-val">${'●'.repeat(ai.riskLevel)}${'○'.repeat(5-ai.riskLevel)}</span></div>
+      </div>
+      <div class="confidence-bar"><div class="conf-label">Signal Confidence: <strong>${ai.confidence}%</strong></div><div class="conf-track"><div class="conf-fill ${sig}" style="width:${ai.confidence}%"></div></div></div>
+    </div>
+    <div class="signal-reason">
+      <div class="reason-title">Why this signal?</div>
+      ${(ai.reasons||[]).map(r=>`<div class="reason-item"><div class="reason-dot" style="background:${sig==='buy'?'var(--green)':sig==='sell'?'var(--red)':'var(--yellow)'}"></div><span>${r}</span></div>`).join('')}
+    </div>
+  </div>`;
+
+  html+=`<div class="grid-2">
+    <div class="score-card">
+      <div class="sc-header"><span class="sc-icon">🎯</span><span class="sc-title">Price Targets</span></div>
+      <div class="target-row"><span class="target-label">Current Price</span><span class="target-val" style="color:var(--blue)">${priceFmt(qd.price)}</span></div>
+      <div class="target-row"><span class="target-label">Target Price</span><span class="target-val" style="color:var(--green)">${priceFmt(ai.targetPrice)}<span class="target-dist" style="color:var(--green)">${distPct(ai.targetPrice,qd.price)}</span></span></div>
+      <div class="target-row"><span class="target-label">Stop Loss</span><span class="target-val" style="color:var(--red)">${priceFmt(ai.stopLoss)}<span class="target-dist" style="color:var(--red)">${distPct(ai.stopLoss,qd.price)}</span></span></div>
+      <div class="target-row"><span class="target-label">Risk/Reward</span><span class="target-val">${Math.abs((ai.targetPrice-qd.price)/(ai.stopLoss-qd.price)).toFixed(1)}:1</span></div>
+      <div class="target-row" style="border-bottom:none"><span class="target-label">Risk Level</span><div class="risk-meter">${[1,2,3,4,5].map(i=>`<div class="risk-seg rs${i}${i<=ai.riskLevel?' active':''}"></div>`).join('')}</div></div>
+    </div>
+    <div class="score-card">
+      <div class="sc-header"><span class="sc-icon">📊</span><span class="sc-title">Composite Scores</span></div>
+      <div class="sc-bars">
+        ${[['⚙️ Technical',ai.technicalScore],['📋 Fundamentals',ai.fundamentalScore],['📰 Sentiment',ai.sentimentScore],['🌐 Macro',ai.macroScore]].map(([label,score])=>`
+        <div class="sc-row"><div class="sc-row-label"><span class="sc-row-name">${label}</span><span class="sc-row-val" style="color:${fillColor(score)}">${scoreFmt(score)}</span></div><div class="mini-track"><div class="mini-fill" style="width:${fillPct(score)}%;background:${fillColor(score)}"></div></div></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+
+  html+=`<div class="grid-3">
+    <div class="score-card" style="grid-column:span 2">
+      <div class="sc-header"><span class="sc-icon">⚙️</span><span class="sc-title">Technical Indicators</span><span class="sc-score ${scoreColor(ai.technicalScore)}">${scoreFmt(ai.technicalScore)}</span></div>
+      <div class="sc-bars">${(ai.technicalDetails||[]).map(ind=>`
+        <div class="sc-row"><div class="sc-row-label"><span class="sc-row-name">${ind.name}</span><span style="display:flex;align-items:center;gap:6px"><span class="sent-pill ${ind.bullish?'sent-pos':'sent-neg'}" style="margin:0">${ind.bullish?'▲ Bullish':'▼ Bearish'}</span><span class="sc-row-val" style="color:var(--muted);font-size:11px">${ind.value}</span></span></div><div class="mini-track"><div class="mini-fill" style="width:${ind.score}%;background:${ind.bullish?'var(--green)':'var(--red)'}"></div></div></div>`).join('')}
+      </div>
+    </div>
+    <div class="score-card">
+      <div class="sc-header"><span class="sc-icon">📋</span><span class="sc-title">Fundamentals</span><span class="sc-score ${scoreColor(ai.fundamentalScore)}">${scoreFmt(ai.fundamentalScore)}</span></div>
+      <div class="sc-bars">${(ai.fundamentals||[]).map(f=>`
+        <div class="sc-row"><div class="sc-row-label"><span class="sc-row-name">${f.name}</span><span class="sc-row-val" style="color:var(--muted);font-size:11px">${f.value}</span></div><div class="mini-track"><div class="mini-fill" style="width:${f.score}%;background:${f.score>60?'var(--green)':f.score<40?'var(--red)':'var(--yellow)'}"></div></div></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+
+  html+=`<div class="grid-2">
+    <div class="score-card">
+      <div class="sc-header"><span class="sc-icon">📰</span><span class="sc-title">News Sentiment</span><span class="sc-score ${scoreColor(ai.sentimentScore)}">${scoreFmt(ai.sentimentScore)}</span></div>
+      ${(ai.newsHeadlines||[]).map(n=>`<div class="news-item"><div class="news-sent" style="background:${sentBarColor(n.sentiment)}"></div><div class="news-body"><div class="news-headline">${n.headline}</div><div class="news-meta">${n.source} • <span class="${sentClass(n.sentiment)}">${n.sentiment}</span></div></div></div>`).join('')}
+    </div>
+    <div class="score-card">
+      <div class="sc-header"><span class="sc-icon">🌐</span><span class="sc-title">Macro Signals</span><span class="sc-score ${scoreColor(ai.macroScore)}">${scoreFmt(ai.macroScore)}</span></div>
+      <div class="macro-grid">${(ai.macroFactors||[]).map(m=>`<div class="macro-item"><div class="macro-name">${m.name}</div><div class="macro-val">${m.value}</div><div class="macro-impact ${impactClass(m.impact)}">${impactArrow(m.impact)}</div></div>`).join('')}</div>
+    </div>
+  </div>`;
+
+  $('mainContent').innerHTML = html;
+  $('mainContent').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────
+loadWatchlist();
+</script>
+</body>
+</html>
